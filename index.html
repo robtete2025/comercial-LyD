@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>COMERCIAL L&D - Facturación</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <nav class="sidebar no-print">
+        <div class="sidebar-header">
+            <h1 class="brand">COMERCIAL<br><span>L&D</span></h1>
+        </div>
+        <ul class="nav-menu">
+            <p class="menu-label">VENTAS</p>
+            <li><button onclick="mostrarSeccion('venta')" class="nav-btn active">🛒 Nueva Venta</button></li>
+            <li><button onclick="mostrarSeccion('historial')" class="nav-btn">📜 Historial</button></li>
+            <p class="menu-label">EMISIÓN</p>
+            <li><button onclick="prepararEmision('Boleta')" class="nav-btn btn-side-boleta">📄 Generar Boleta</button></li>
+            <li><button onclick="prepararEmision('Factura')" class="nav-btn btn-side-factura">📋 Generar Factura</button></li>
+        </ul>
+    </nav>
+
+    <main class="main-content">
+        <section id="sec-venta" class="modulo-content">
+            <div class="header-section"><h2>Punto de Venta</h2></div>
+            
+            <div class="card">
+                <h3>Datos del Cliente</h3>
+                <div class="cliente-grid">
+                    <input type="date" id="cliente-fecha">
+                    <input type="text" id="cliente-nombre" placeholder="Señor(es): Nombre Completo">
+                    <input type="text" id="cliente-doc" placeholder="DNI / RUC">
+                    <input type="text" id="cliente-dir" placeholder="Dirección">
+                </div>
+            </div>
+
+            <div class="pos-grid">
+                <div class="card">
+                    <h3>Agregar Producto</h3>
+                    <div class="input-group">
+                        <label>Descripción</label>
+                        <input type="text" id="prod-nombre" placeholder="Ej: Arroz Extra" autocomplete="off">
+                    </div>
+                    <div class="input-group">
+                        <label>Precio Unitario</label>
+                        <input type="number" id="prod-precio" step="0.01" placeholder="0.00">
+                    </div>
+                    <div class="input-group">
+                        <label>Cantidad</label>
+                        <input type="number" id="prod-cant" value="1" min="1">
+                    </div>
+                    <button class="btn-primary" onclick="agregarAlCarrito()">Agregar a la Lista</button>
+                </div>
+
+                <div class="card">
+                    <h3>Detalle de Venta</h3>
+                    <table id="tabla-carrito">
+                        <thead><tr><th>Prod.</th><th>Cant.</th><th>Total</th><th></th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                    <div class="total-area">
+                        <h2>TOTAL: <span id="total-venta">S/ 0.00</span></h2>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <section id="sec-historial" class="modulo-content" style="display:none;">
+    <div class="header-section" style="display: flex; justify-content: space-between; align-items: center;">
+        <h2>Registro de Ventas</h2>
+        <button onclick="exportarExcel()" class="btn-primary" style="width: auto; padding: 10px 20px; background: #27ae60;">
+            📊 Exportar para Contador (.csv)
+        </button>
+    </div>
+    </section>
+
+        <section id="sec-historial" class="modulo-content" style="display:none;">
+            <div class="header-section"><h2>Registro de Ventas</h2></div>
+            <div class="card">
+                <table id="tabla-historial">
+                    <thead><tr><th>Fecha</th><th>Cliente</th><th>Tipo</th><th>Total</th></tr></thead>
+                    <tbody id="body-historial"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <div id="modal-boleta" class="modal">
+        <div class="boleta-papel">
+            <div class="boleta-header">
+                <div class="header-left">
+                    <h1 class="blue-text">Comercial L&D</h1>
+                    <p class="address">Av. Alfredo Mendiola N° 7810 (Psto 325-326) Mrcdo.<br>Unicachi, Comas - Lima - Lima.</p>
+                </div>
+                <div class="ruc-box">
+                    <p>R.U.C. 10456789012</p>
+                    <div class="blue-bg">BOLETA COMERCIAL</div>
+                    <p>001 - N° 000001</p>
+                </div>
+            </div>
+
+            <div class="print-datos-cliente">
+                <div class="row-dato"><b>Fecha:</b> <span id="p-fecha"></span></div>
+                <div class="row-dato"><b>Señor(es):</b> <span id="p-nombre"></span></div>
+                <div class="row-dato"><b>DNI/RUC:</b> <span id="p-doc"></span> <b>Dirección:</b> <span id="p-dir"></span></div>
+            </div>
+
+            <table class="tabla-doc">
+                <thead><tr><th>CANT.</th><th>DESCRIPCIÓN</th><th>P. UNIT.</th><th>IMPORTE</th></tr></thead>
+                <tbody id="detalles-boleta"></tbody>
+            </table>
+
+            <div class="total-final-box">TOTAL S/ <span id="total-boleta-final">0.00</span></div>
+
+            <div class="no-print actions-doc">
+                <button onclick="cerrarDocumento('modal-boleta')" class="btn-danger">Cerrar</button>
+                <button onclick="window.print()" class="btn-primary">Imprimir / PDF</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-app.js";
+        import { getFirestore, collection, addDoc, getDocs, query, orderBy } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAJKGGTIn06OcovdBdthHmdHpgHYz7QYcA",
+            authDomain: "comercial-lyd.firebaseapp.com",
+            projectId: "comercial-lyd",
+            storageBucket: "comercial-lyd.firebasestorage.app",
+            messagingSenderId: "755767135832",
+            appId: "1:755767135832:web:1876489603d116fea0042d"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        window.db = getFirestore(app);
+        window.fs = { collection, addDoc, getDocs, query, orderBy };
+    </script>
+    <script src="script.js"></script>
+</body>
+</html>
